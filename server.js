@@ -14,6 +14,7 @@ const FOOD_MAX = 1100, VIRUS_MAX = 20;
 const BOT_TARGET = 20;         // oyuncu yokken bot sayısı
 const BOT_MIN = 6;             // kalabalık olsa da en az bu kadar bot kalır
 const MAX_CLIENTS = 60;
+const SKIN_COUNT = 20;         // istemcideki skin sayısıyla aynı olmalı
 
 const NAMES = ['Kaan','Zeynep','Mert','Elif','Can','Defne','Burak','Ece','Arda','Selin','Emre','Derya','Onur','Ayşe','Baran','Cem','Deniz','Ada','Yiğit','Melis','Tuna','Naz','Barış','Su','Kerem','Pars','Mikrop','Amip','Bakteri','Virüs','Çılgın','Obur'];
 
@@ -41,7 +42,7 @@ let players = [], foods = [], viruses = [], vq = [];
 const clients = new Set();
 
 function newPlayer(name, hue, bot) {
-  return { id: nextPid++, name, hue, bot, client: null, cells: [], dead: true,
+  return { id: nextPid++, name, hue, skin: 0, bot, client: null, cells: [], dead: true,
     tx: W / 2, ty: H / 2, thinkAt: 0, respawnAt: 0, wx: W / 2, wy: H / 2,
     killer: '', maxM: 0, joinedAt: 0 };
 }
@@ -75,6 +76,7 @@ function addBot() {
   const base = NAMES[botCounter % NAMES.length];
   const p = newPlayer(base + (botCounter >= NAMES.length ? botCounter : ''), Math.floor(rnd(0, 360)), true);
   botCounter++;
+  p.skin = Math.floor(rnd(0, SKIN_COUNT));
   players.push(p); spawn(p, rnd(18, 60));
 }
 function manageBots() {
@@ -263,7 +265,7 @@ function broadcast() {
       for (const c of q.cells) {
         if (q !== me && (c.x + c.r < L || c.x - c.r > R || c.y + c.r < T || c.y - c.r > B)) continue;
         cells.push([c.id, q.id, Math.round(c.x), Math.round(c.y), Math.round(c.m * 10) / 10]);
-        if (!cl.known.has(q.id)) { cl.known.add(q.id); names[q.id] = [q.name, q.hue]; }
+        if (!cl.known.has(q.id)) { cl.known.add(q.id); names[q.id] = [q.name, q.hue, q.skin]; }
       }
     }
     for (const f of foods) if (f.x > L && f.x < R && f.y > T && f.y < B) fd.push([Math.round(f.x), Math.round(f.y), f.m, f.hue, f.e ? 1 : 0]);
@@ -296,6 +298,7 @@ wss.on('connection', ws => {
         const name = String(m.name || '').replace(/[\u0000-\u001f<>&"]/g, '').trim().slice(0, 14) || 'Adsız';
         const hue = Number.isFinite(m.hue) ? ((m.hue % 360) + 360) % 360 : 200;
         const p = newPlayer(name, hue, false);
+        p.skin = Number.isInteger(m.skin) && m.skin >= 0 && m.skin < SKIN_COUNT ? m.skin : 0;
         p.client = cl; p.joinedAt = now; cl.p = p;
         players.push(p); spawn(p, 24); p.maxM = 24;
         send(cl, { t: 'joined', id: p.id });
