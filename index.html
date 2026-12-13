@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Mikrop.io — Yut ya da yutul</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b1020;--panel:rgba(16,22,42,.78);--ink:#eef2ff;--mute:#8b96b8;--acc:#5eead4;--acc2:#a78bfa}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:Fredoka,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud" hidden>
+<style>
+#hud>*{position:fixed;z-index:5;background:var(--panel);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.08);border-radius:14px}
+#score{left:14px;bottom:14px;padding:8px 14px;font-size:15px;color:var(--mute)}
+#score b{color:var(--ink);font-size:22px;margin-left:6px;font-variant-numeric:tabular-nums}
+#score small{display:block;font-size:12px}
+#lb{right:14px;top:14px;width:190px;padding:10px 12px}
+#lb h3{font-size:15px;text-align:center;color:var(--acc);margin-bottom:6px;letter-spacing:.5px}
+#lb ol{list-style:none;padding:0;font-size:14px}
+#lb li{display:flex;justify-content:space-between;gap:8px;padding:2px 0;color:var(--mute)}
+#lb li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lb li.me{color:var(--ink);font-weight:700}
+#lb .on{margin-top:6px;text-align:center;font-size:12px;color:var(--mute)}
+#mini{right:14px;bottom:14px;width:130px;height:130px;padding:0}
+#touchBtns{right:14px;bottom:158px;display:none;flex-direction:column;gap:10px;background:none;border:0;backdrop-filter:none}
+#touchBtns button{width:64px;height:64px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:var(--panel);color:var(--ink);font:600 14px Fredoka,system-ui;touch-action:manipulation}
+#touchBtns button:active{background:var(--acc2)}
+@media (pointer:coarse){#touchBtns{display:flex}#lb{width:150px;font-size:12px}}
+</style>
+<div id="score">Kütle<b id="scoreV">0</b><small>Rekor: <span id="bestV">0</span></small></div>
+<div id="lb"><h3>SIRALAMA</h3><ol id="lbList"></ol><div class="on" id="onl"></div></div>
+<canvas id="mini" width="130" height="130"></canvas>
+<div id="touchBtns"><button id="bSplit">BÖL</button><button id="bEject">FIRLAT</button></div>
+</div>
+
+<div id="menu">
+<style>
+#menu{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:16px;background:radial-gradient(circle at 50% 40%,rgba(11,16,32,.35),rgba(11,16,32,.8))}
+.card{width:min(420px,100%);padding:28px 26px 22px;background:var(--panel);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.1);border-radius:22px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.logo{font-size:52px;font-weight:700;line-height:1;background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:-1px}
+.tag{color:var(--mute);margin:6px 0 18px;font-size:16px}
+#stats{display:none;margin:0 0 16px;padding:12px;border-radius:14px;background:rgba(255,255,255,.05);font-size:15px;text-align:left;line-height:1.7}
+#stats h2{font-size:22px;color:#fb7185;text-align:center;margin-bottom:4px}
+#stats div{display:flex;justify-content:space-between}
+#stats b{color:var(--ink)}
+#nick{width:100%;padding:13px 16px;border-radius:14px;border:2px solid rgba(255,255,255,.12);background:rgba(0,0,0,.3);color:var(--ink);font:500 18px Fredoka,system-ui;text-align:center;outline:none;user-select:text;-webkit-user-select:text}
+#nick:focus{border-color:var(--acc)}
+#sw{display:flex;justify-content:center;gap:10px;margin:14px 0 16px;flex-wrap:wrap}
+#sw i{width:30px;height:30px;border-radius:50%;cursor:pointer;border:3px solid transparent;transition:transform .12s}
+#sw i:hover{transform:scale(1.12)}
+#sw i.on{border-color:#fff;transform:scale(1.15)}
+#play{width:100%;padding:14px;border:0;border-radius:14px;font:700 20px Fredoka,system-ui;color:#06201c;cursor:pointer;background:linear-gradient(90deg,var(--acc),#86efac);transition:transform .12s,filter .12s}
+#play:hover:not(:disabled){filter:brightness(1.08);transform:translateY(-1px)}
+#play:disabled{opacity:.45;cursor:default}
+#conn{margin-top:10px;font-size:13.5px;color:var(--mute);min-height:20px}
+#conn.ok{color:#86efac}
+.help{margin-top:12px;font-size:13.5px;color:var(--mute);line-height:1.7;text-align:left;padding:0 6px}
+.help kbd{background:rgba(255,255,255,.12);border-radius:6px;padding:1px 7px;color:var(--ink);font:600 12.5px Fredoka,system-ui}
+</style>
+<div class="card">
+  <div class="logo">Mikrop.io</div>
+  <p class="tag" id="tag">Yut ya da yutul.</p>
+  <div id="stats"></div>
+  <input id="nick" maxlength="14" placeholder="Takma adın" autocomplete="off">
+  <div id="sw"></div>
+  <button id="play" disabled>OYNA</button>
+  <div id="conn">Sunucuya bağlanıyor…</div>
+  <div class="help">
+    <div><kbd>Fare</kbd> / parmak: hücreni yönlendir</div>
+    <div><kbd>Boşluk</kbd> böl &nbsp; <kbd>W</kbd> kütle fırlat</div>
+    <div>Yemleri ye, senden küçük hücreleri yut. Yeşil dikenlerden büyükken uzak dur!</div>
+  </div>
+</div>
+</div>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const cvs=$('game'),ctx=cvs.getContext('2d'),mm=$('mini'),mctx=mm.getContext('2d');
+const clamp=(v,a,b)=>v<a?a:v>b?b:v, rad=m=>4*Math.sqrt(m);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const HUES=[168,200,265,330,12,45,95,300];
+let W=6000,H=6000,ws=null,connected=false,state='menu',myId=0,snap=false;
+const names=new Map(),cellsM=new Map();
+let foods=[],viruses=[],lb=[],online=0,tick=0,best=0,myHue=HUES[0];
+let focus={x:3000,y:3000,M:30},cam={x:3000,y:3000,z:.6};
+let mouse={x:innerWidth/2,y:innerHeight/2},dpr=1,vw=0,vh=0;
+try{best=+localStorage.getItem('mk_best')||0;$('nick').value=localStorage.getItem('mk_nick')||'';const h=+localStorage.getItem('mk_hue');if(HUES.includes(h))myHue=h}catch(e){}
+$('bestV').textContent=best;
+
+function resize(){dpr=Math.min(devicePixelRatio||1,2);vw=innerWidth;vh=innerHeight;cvs.width=vw*dpr;cvs.height=vh*dpr;sendView()}
+let rt=0;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(resize,150)});
+
+// ---------- menu ----------
+const sw=$('sw');
+HUES.forEach(h=>{const i=document.createElement('i');i.style.background=`hsl(${h} 80% 55%)`;if(h===myHue)i.className='on';i.onclick=()=>{myHue=h;[...sw.children].forEach(c=>c.className='');i.className='on'};sw.appendChild(i)});
+$('play').onclick=join;
+$('nick').addEventListener('keydown',e=>{if(e.key==='Enter')join()});
+function setConn(t,ok){const c=$('conn');c.textContent=t;c.className=ok?'ok':''}
+
+// ---------- ağ ----------
+function wsUrl(){
+  if(location.protocol==='http:'||location.protocol==='https:')return (location.protocol==='https:'?'wss://':'ws://')+location.host;
+  return 'ws://localhost:3000';
+}
+const sendJ=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))};
+function sendView(){sendJ({t:'v',v:[vw,vh]})}
+function connect(){
+  setConn('Sunucuya bağlanıyor…');
+  let s;try{s=new WebSocket(wsUrl())}catch(e){setTimeout(connect,2000);return}
+  ws=s;
+  s.onopen=()=>{connected=true;$('play').disabled=false;setConn('Bağlandı',true);sendView()};
+  s.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}handle(m)};
+  s.onclose=()=>{
+    if(ws!==s)return;
+    connected=false;$('play').disabled=true;cellsM.clear();foods=[];viruses=[];
+    if(state==='play'){state='menu';$('hud').hidden=true;$('menu').style.display='flex'}
+    setConn('Bağlantı koptu, yeniden deneniyor…');setTimeout(connect,2000);
+  };
+  s.onerror=()=>{};
+}
+function handle(m){
+  switch(m.t){
+    case 'hi':W=m.W;H=m.H;break;
+    case 'joined':myId=m.id;state='play';snap=true;$('menu').style.display='none';$('hud').hidden=false;break;
+    case 'dead':gameOver(m);break;
+    case 's':{
+      if(m.n)for(const k in m.n)names.set(+k,m.n[k]);
+      focus.x=m.f[0];focus.y=m.f[1];focus.M=m.f[2];
+      tick++;
+      for(const a of m.c){
+        let c=cellsM.get(a[0]);
+        if(!c){c={id:a[0],pid:a[1],x:a[2],y:a[3],m:a[4],tx:a[2],ty:a[3],tm:a[4],r:rad(a[4]),seen:tick};cellsM.set(a[0],c)}
+        else{c.tx=a[2];c.ty=a[3];c.tm=a[4];c.seen=tick}
+      }
+      for(const [id,c] of cellsM)if(c.seen!==tick)cellsM.delete(id);
+      foods=m.fd;viruses=m.v;
+      if(m.lb){lb=m.lb;online=m.on;renderLb()}
+      if(snap){cam.x=focus.x;cam.y=focus.y;snap=false}
+      break;
+    }
+  }
+}
+function join(){
+  if(!connected||state==='play')return;
+  const name=$('nick').value.trim().slice(0,14)||'Adsız';
+  try{localStorage.setItem('mk_nick',name);localStorage.setItem('mk_hue',myHue)}catch(e){}
+  sendJ({t:'join',name,hue:myHue,v:[vw,vh]});
+  $('nick').blur();
+}
+function gameOver(m){
+  state='menu';
+  if(m.maxM>best){best=m.maxM;try{localStorage.setItem('mk_best',best)}catch(e){}}
+  $('bestV').textContent=best;
+  const mi=Math.floor(m.secs/60),ss=m.secs%60;
+  const st=$('stats');st.style.display='block';
+  st.innerHTML=`<h2>Yutuldun!</h2><div><span>Seni yuttu</span><b>${esc(m.killer||'—')}</b></div><div><span>En yüksek kütle</span><b>${m.maxM}</b></div><div><span>Hayatta kalma</span><b>${mi}d ${ss}sn</b></div>`;
+  $('tag').textContent='Bir tur daha?';$('play').textContent='TEKRAR OYNA';
+  $('menu').style.display='flex';$('hud').hidden=true;
+}
+function renderLb(){
+  $('lbList').innerHTML=lb.map((e,i)=>`<li class="${e[0]===myId&&state==='play'?'me':''}"><span>${i+1}. ${esc(e[1])}</span><span>${e[2]}</span></li>`).join('');
+  $('onl').textContent=`Çevrimiçi: ${online}`;
+  if(!connected)return;
+  if(state==='menu')setConn(`Bağlandı · ${online} kişi çevrimiçi`,true);
+}
+
+// ---------- girdi ----------
+addEventListener('pointermove',e=>{mouse.x=e.clientX;mouse.y=e.clientY});
+cvs.addEventListener('pointerdown',e=>{mouse.x=e.clientX;mouse.y=e.clientY});
+addEventListener('keydown',e=>{
+  if(state!=='play')return;
+  if(e.code==='Space'){e.preventDefault();if(!e.repeat)sendJ({t:'sp'})}
+  else if(e.code==='KeyW')sendJ({t:'ej'});
+});
+$('bSplit').addEventListener('pointerdown',e=>{e.stopPropagation();if(state==='play')sendJ({t:'sp'})});
+$('bEject').addEventListener('pointerdown',e=>{e.stopPropagation();if(state==='play')sendJ({t:'ej'})});
+let lx=0,ly=0;
+setInterval(()=>{
+  if(state!=='play'||!connected)return;
+  const x=Math.round(cam.x+(mouse.x-vw/2)/cam.z),y=Math.round(cam.y+(mouse.y-vh/2)/cam.z);
+  if(Math.abs(x-lx)<1&&Math.abs(y-ly)<1)return;
+  lx=x;ly=y;sendJ({t:'in',x,y});
+},40);
+
+// ---------- çizim ----------
+function draw(){
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.fillStyle='#070b17';ctx.fillRect(0,0,vw,vh);
+  const z=cam.z;
+  ctx.save();ctx.translate(vw/2,vh/2);ctx.scale(z,z);ctx.translate(-cam.x,-cam.y);
+  const L=cam.x-vw/2/z,T=cam.y-vh/2/z,Rr=cam.x+vw/2/z,B=cam.y+vh/2/z;
+  ctx.fillStyle='#0f1730';ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle='rgba(120,150,255,.07)';ctx.lineWidth=1/z;ctx.beginPath();
+  const g=100;
+  for(let x=Math.max(0,Math.floor(L/g)*g);x<=Math.min(W,Rr);x+=g){ctx.moveTo(x,Math.max(0,T));ctx.lineTo(x,Math.min(H,B))}
+  for(let y=Math.max(0,Math.floor(T/g)*g);y<=Math.min(H,B);y+=g){ctx.moveTo(Math.max(0,L),y);ctx.lineTo(Math.min(W,Rr),y)}
+  ctx.stroke();
+  ctx.strokeStyle='rgba(251,113,133,.7)';ctx.lineWidth=8;ctx.strokeRect(0,0,W,H);
+  for(const f of foods){
+    const r=f[4]?10:3.5+f[2]*1.6;
+    if(f[0]<L-r||f[0]>Rr+r||f[1]<T-r||f[1]>B+r)continue;
+    ctx.fillStyle=`hsl(${f[3]} 85% 60%)`;ctx.beginPath();ctx.arc(f[0],f[1],r,0,6.2832);ctx.fill();
+  }
+  for(const v of viruses){
+    const R0=40;
+    if(v[0]<L-R0-10||v[0]>Rr+R0+10||v[1]<T-R0-10||v[1]>B+R0+10)continue;
+    ctx.beginPath();const n=34;
+    for(let i=0;i<n*2;i++){const a=i*Math.PI/n,rr=i%2?R0*.88:R0+4;const px=v[0]+Math.cos(a)*rr,py=v[1]+Math.sin(a)*rr;i?ctx.lineTo(px,py):ctx.moveTo(px,py)}
+    ctx.closePath();ctx.fillStyle='#34d36f';ctx.fill();ctx.strokeStyle='#1c9a4b';ctx.lineWidth=4;ctx.stroke();
+  }
+  const cells=[...cellsM.values()];
+  cells.sort((a,b)=>a.m-b.m);
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+  for(const c of cells){
+    const info=names.get(c.pid)||['?',200],h=info[1],mine=c.pid===myId&&state==='play';
+    ctx.beginPath();ctx.arc(c.x,c.y,c.r,0,6.2832);
+    ctx.fillStyle=`hsl(${h} 80% 56%)`;ctx.fill();
+    ctx.lineWidth=Math.max(3,c.r*.07);ctx.strokeStyle=`hsl(${h} 75% 38%)`;ctx.stroke();
+    ctx.beginPath();ctx.arc(c.x-c.r*.25,c.y-c.r*.3,c.r*.35,0,6.2832);ctx.fillStyle='rgba(255,255,255,.1)';ctx.fill();
+    if(c.r*z>16){
+      const fs=Math.max(12/z,c.r*.42);
+      ctx.font=`700 ${fs}px Fredoka,system-ui,sans-serif`;
+      ctx.lineWidth=fs*.14;ctx.strokeStyle='rgba(0,0,0,.55)';ctx.strokeText(info[0],c.x,c.y);
+      ctx.fillStyle='#fff';ctx.fillText(info[0],c.x,c.y);
+      if(mine&&c.r*z>34){const f2=fs*.55;ctx.font=`600 ${f2}px Fredoka,system-ui,sans-serif`;ctx.lineWidth=f2*.14;ctx.strokeText(Math.floor(c.m),c.x,c.y+fs*.8);ctx.fillText(Math.floor(c.m),c.x,c.y+fs*.8)}
+    }
+  }
+  ctx.restore();
+}
+function drawMini(){
+  const s=130/W;mctx.clearRect(0,0,130,130);
+  mctx.strokeStyle='rgba(255,255,255,.5)';
+  mctx.strokeRect(Math.max(0,(cam.x-vw/2/cam.z)*s),Math.max(0,(cam.y-vh/2/cam.z)*s),Math.min(130,vw/cam.z*s),Math.min(130,vh/cam.z*s));
+  for(const c of cellsM.values()){
+    if(c.pid===myId){mctx.fillStyle='#fff';mctx.beginPath();mctx.arc(c.x*s,c.y*s,3,0,6.3);mctx.fill()}
+    else if(c.m>150){const h=(names.get(c.pid)||[0,200])[1];mctx.fillStyle=`hsl(${h} 80% 60%)`;mctx.fillRect(c.x*s-1.5,c.y*s-1.5,3,3)}
+  }
+}
+
+// ---------- döngü ----------
+let last=performance.now();
+function loop(t){
+  const dt=Math.min(.05,(t-last)/1000);last=t;
+  const k=1-Math.exp(-18*dt);
+  for(const c of cellsM.values()){c.x+=(c.tx-c.x)*k;c.y+=(c.ty-c.y)*k;c.m+=(c.tm-c.m)*k;c.r=rad(c.m)}
+  const base=Math.sqrt(vw*vh)/900;
+  const tz=base/(1+Math.sqrt(focus.M)*.012)*(state==='play'?1:.8);
+  cam.x+=(focus.x-cam.x)*(1-Math.exp(-10*dt));cam.y+=(focus.y-cam.y)*(1-Math.exp(-10*dt));
+  cam.z+=(tz-cam.z)*(1-Math.exp(-3*dt));
+  draw();
+  if(state==='play'){$('scoreV').textContent=Math.floor(focus.M);drawMini()}
+  requestAnimationFrame(loop);
+}
+resize();connect();requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
