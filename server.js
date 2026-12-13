@@ -14,9 +14,10 @@ const FOOD_MAX = 1100, VIRUS_MAX = 20;
 const BOT_TARGET = 20;         // oyuncu yokken bot sayısı
 const BOT_MIN = 6;             // kalabalık olsa da en az bu kadar bot kalır
 const MAX_CLIENTS = 60;
+const ALLOW_IMAGES = true;     // false yaparsan oyuncular resim yükleyemez
 const SKIN_COUNT = 20;         // istemcideki skin sayısıyla aynı olmalı
 
-const NAMES = ['Kaan','Zeynep','Mert','Elif','Can','Defne','Burak','Ece','Arda','Selin','Emre','Derya','Onur','Ayşe','Baran','Cem','Deniz','Ada','Yiğit','Melis','Tuna','Naz','Barış','Su','Kerem','Pars','Mikrop','Amip','Bakteri','Virüs','Çılgın','Obur'];
+const NAMES = ['Siyar','Şiyar','Deliktaş','Kaan','Zeynep','Mert','Elif','Can','Defne','Burak','Ece','Arda','Selin','Emre','Derya','Onur','Ayşe','Baran','Cem','Deniz','Ada','Yiğit','Melis','Tuna','Naz','Barış','Su','Kerem','Pars','Mikrop','Amip','Bakteri','Virüs','Çılgın','Obur'];
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -42,7 +43,7 @@ let players = [], foods = [], viruses = [], vq = [];
 const clients = new Set();
 
 function newPlayer(name, hue, bot) {
-  return { id: nextPid++, name, hue, skin: 0, bot, client: null, cells: [], dead: true,
+  return { id: nextPid++, name, hue, skin: 0, img: '', bot, client: null, cells: [], dead: true,
     tx: W / 2, ty: H / 2, thinkAt: 0, respawnAt: 0, wx: W / 2, wy: H / 2,
     killer: '', maxM: 0, joinedAt: 0 };
 }
@@ -265,7 +266,7 @@ function broadcast() {
       for (const c of q.cells) {
         if (q !== me && (c.x + c.r < L || c.x - c.r > R || c.y + c.r < T || c.y - c.r > B)) continue;
         cells.push([c.id, q.id, Math.round(c.x), Math.round(c.y), Math.round(c.m * 10) / 10]);
-        if (!cl.known.has(q.id)) { cl.known.add(q.id); names[q.id] = [q.name, q.hue, q.skin]; }
+        if (!cl.known.has(q.id)) { cl.known.add(q.id); names[q.id] = q.img ? [q.name, q.hue, q.skin, q.img] : [q.name, q.hue, q.skin]; }
       }
     }
     for (const f of foods) if (f.x > L && f.x < R && f.y > T && f.y < B) fd.push([Math.round(f.x), Math.round(f.y), f.m, f.hue, f.e ? 1 : 0]);
@@ -278,7 +279,7 @@ function broadcast() {
   lbDirty = false;
 }
 
-const wss = new WebSocketServer({ server, maxPayload: 2048 });
+const wss = new WebSocketServer({ server, maxPayload: 12288 });
 wss.on('connection', ws => {
   if (clients.size >= MAX_CLIENTS) { ws.close(1013, 'full'); return; }
   const cl = { ws, p: null, vw: 1280, vh: 720, known: new Set(), alive: true, lastSplit: 0, lastEject: 0, msgs: 0 };
@@ -298,6 +299,7 @@ wss.on('connection', ws => {
         const name = String(m.name || '').replace(/[\u0000-\u001f<>&"]/g, '').trim().slice(0, 14) || 'Adsız';
         const hue = Number.isFinite(m.hue) ? ((m.hue % 360) + 360) % 360 : 200;
         const p = newPlayer(name, hue, false);
+        p.img = ALLOW_IMAGES && typeof m.img === 'string' && m.img.length <= 9000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(m.img) ? m.img : '';
         p.skin = Number.isInteger(m.skin) && m.skin >= 0 && m.skin < SKIN_COUNT ? m.skin : 0;
         p.client = cl; p.joinedAt = now; cl.p = p;
         players.push(p); spawn(p, 24); p.maxM = 24;
