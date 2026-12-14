@@ -291,7 +291,7 @@ function broadcast() {
 const wss = new WebSocketServer({ server, maxPayload: 12288 });
 wss.on('connection', ws => {
   if (clients.size >= MAX_CLIENTS) { ws.close(1013, 'full'); return; }
-  const cl = { ws, p: null, vw: 1280, vh: 720, known: new Set(), alive: true, lastSplit: 0, lastEject: 0, lastChat: 0, msgs: 0 };
+  const cl = { ws, p: null, lastName: 'Adsız', vw: 1280, vh: 720, known: new Set(), alive: true, lastSplit: 0, lastEject: 0, lastChat: 0, msgs: 0 };
   clients.add(cl);
   ws.on('pong', () => { cl.alive = true; });
   send(cl, { t: 'hi', W, H });
@@ -308,6 +308,7 @@ wss.on('connection', ws => {
         if (cl.p && !cl.p.dead) break;
         setView(m.v);
         const name = String(m.name || '').replace(/[\u0000-\u001f<>&"]/g, '').trim().slice(0, 14) || 'Adsız';
+        cl.lastName = name;
         const hue = Number.isFinite(m.hue) ? ((m.hue % 360) + 360) % 360 : 200;
         const p = newPlayer(name, hue, false);
         p.img = ALLOW_IMAGES && typeof m.img === 'string' && m.img.length <= 9000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(m.img) ? m.img : '';
@@ -327,11 +328,13 @@ wss.on('connection', ws => {
       case 'chat': {
         const p = cl.p;
         const t = Date.now();
-        if (!p || p.dead || t - cl.lastChat < 800) break;
+        if (t - cl.lastChat < 800) break;
         const text = String(m.text || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 180);
         if (!text) break;
         cl.lastChat = t;
-        broadcastChat({ t: 'chat', name: p.name, text, playerId: p.id });
+        const senderName = (p && p.name) || cl.lastName || 'Adsız';
+        const senderId = p ? p.id : 0;
+        broadcastChat({ t: 'chat', name: senderName, text, playerId: senderId });
         break;
       }
     }
