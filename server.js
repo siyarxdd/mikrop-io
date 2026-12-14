@@ -17,7 +17,7 @@ const MAX_CLIENTS = 60;
 const ALLOW_IMAGES = true;     // false yaparsan oyuncular resim yükleyemez
 const SKIN_COUNT = 20;         // istemcideki skin sayısıyla aynı olmalı
 
-const NAMES = ['Siyar','Şiyar','Deliktaş','Kaan','Zeynep','Mert','Elif','Can','Defne','Burak','Ece','Arda','Selin','Emre','Derya','Onur','Ayşe','Baran','Cem','Deniz','Ada','Yiğit','Melis','Tuna','Naz','Barış','Su','Kerem','Pars','Mikrop','Amip','Bakteri','Virüs','Çılgın','Obur'];
+const NAMES = ['Siyar','Şiyar','Kaan','Zeynep','Mert','Elif','Can','Defne','Burak','Ece','Arda','Selin','Emre','Derya','Onur','Ayşe','Baran','Cem','Deniz','Ada','Yiğit','Melis','Tuna','Naz','Barış','Su','Kerem','Pars','Mikrop','Amip','Bakteri','Virüs','Çılgın','Obur'];
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
