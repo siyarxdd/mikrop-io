@@ -401,6 +401,9 @@ joyZone.addEventListener('pointercancel',e=>{if(e.pointerId===joy.pid)resetJoy()
 addEventListener('pointermove',e=>{if(e.pointerType==='mouse'){mouse.x=e.clientX;mouse.y=e.clientY}});
 cvs.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){mouse.x=e.clientX;mouse.y=e.clientY}});
 addEventListener('keydown',e=>{
+  const activeTag=document.activeElement&&document.activeElement.tagName;
+  const inInput=activeTag==='INPUT'||activeTag==='TEXTAREA'||(document.activeElement&&document.activeElement.isContentEditable);
+  if(inInput)return;
   if(state!=='play')return;
   if(e.code==='Space'){e.preventDefault();if(!e.repeat)sendJ({t:'sp'})}
   else if(e.code==='KeyW')sendJ({t:'ej'});
