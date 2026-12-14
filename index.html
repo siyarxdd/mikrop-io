@@ -188,7 +188,6 @@ $('chatForm').addEventListener('submit',e=>{
   const text=chatInput.value.trim();
   if(!text)return;
   if(!connected){chatLine('', 'Sunucu bağlantısı yok.', false, true);return}
-  if(state!=='play'){chatLine('', 'Mesaj göndermek için önce oyuna katıl.', false, true);return}
   sendJ({t:'chat',text});
   chatInput.value='';
   chatInput.focus();
