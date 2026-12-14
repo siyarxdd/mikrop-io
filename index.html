@@ -35,11 +35,24 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-ac
 #touchBtns{right:14px;bottom:158px;display:none;flex-direction:column;gap:10px;background:none;border:0;backdrop-filter:none}
 #touchBtns button{width:64px;height:64px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:var(--panel);color:var(--ink);font:600 14px Fredoka,system-ui;touch-action:manipulation}
 #touchBtns button:active{background:var(--acc2)}
-@media (pointer:coarse){#touchBtns{display:flex}#lb{width:150px;font-size:12px}}
+
+/* Mobil Sanal Joystick */
+#joyZone{display:none;left:22px;bottom:22px;width:128px;height:128px;border-radius:50%;background:rgba(16,22,42,.45);border:2px solid rgba(255,255,255,.16);touch-action:none}
+#joyStick{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:radial-gradient(circle at 35% 35%,var(--acc),var(--acc2));border:2px solid rgba(255,255,255,.45);box-shadow:0 4px 14px rgba(0,0,0,.45);pointer-events:none;transition:transform .06s ease-out}
+#joyZone.active #joyStick{transition:none}
+
+@media (pointer:coarse){
+  #touchBtns{display:flex}
+  #joyZone{display:block}
+  #lb{width:150px;font-size:12px}
+  #score{bottom:auto;top:14px;left:14px;padding:6px 11px;font-size:13px}
+  #score b{font-size:18px}
+}
 </style>
 <div id="score">Kütle<b id="scoreV">0</b><small>Rekor: <span id="bestV">0</span></small></div>
 <div id="lb"><h3>SIRALAMA</h3><ol id="lbList"></ol><div class="on" id="onl"></div></div>
 <canvas id="mini" width="130" height="130"></canvas>
+<div id="joyZone" aria-label="Yön kontrolü"><div id="joyStick"></div></div>
 <div id="touchBtns"><button id="bSplit">BÖL</button><button id="bEject">FIRLAT</button></div>
 </div>
 
@@ -84,7 +97,7 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-ac
   <button id="play" disabled>OYNA</button>
   <div id="conn">Sunucuya bağlanıyor…</div>
   <div class="help">
-    <div><kbd>Fare</kbd> / parmak: hücreni yönlendir</div>
+    <div><kbd>Fare</kbd> / <kbd>Joystick</kbd>: hücreni yönlendir</div>
     <div><kbd>Boşluk</kbd> böl &nbsp; <kbd>W</kbd> kütle fırlat</div>
     <div>Yemleri ye, senden küçük hücreleri yut. Yeşil dikenlerden büyükken uzak dur!</div>
   </div>
@@ -114,6 +127,10 @@ canvas#game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-ac
 #chatSend{padding:0 14px;border:0;border-radius:11px;background:var(--acc);color:#06201c;font:700 14px Fredoka,system-ui;cursor:pointer}
 #chatHint{padding:0 12px 8px;color:var(--mute);font-size:10.5px}
 @media(max-width:520px){#chatBubble{left:12px;bottom:12px}#chatPanel{left:12px;bottom:76px;width:calc(100vw - 24px);height:min(420px,calc(100vh - 96px))}}
+@media(pointer:coarse){
+  body.in-game #chatBubble{left:14px;top:76px;bottom:auto;width:44px;height:44px;font-size:18px}
+  body.in-game #chatPanel{left:14px;top:128px;bottom:auto;height:min(320px,calc(100vh - 280px))}
+}
 </style>
 <button id="chatBubble" type="button" aria-label="Canlı sohbeti aç" title="Canlı sohbet">💬</button>
 <section id="chatPanel" aria-label="Canlı sohbet">
@@ -268,7 +285,7 @@ function connect(){
   s.onclose=()=>{
     if(ws!==s)return;
     connected=false;$('play').disabled=true;cellsM.clear();foods=[];viruses=[];
-    if(state==='play'){state='menu';$('hud').hidden=true;$('menu').style.display='flex'}
+    if(state==='play'){state='menu';document.body.classList.remove('in-game');$('hud').hidden=true;$('menu').style.display='flex'}
     setConn('Bağlantı koptu, yeniden deneniyor…');setTimeout(connect,2000);
   };
   s.onerror=()=>{};
@@ -276,7 +293,7 @@ function connect(){
 function handle(m){
   switch(m.t){
     case 'hi':W=m.W;H=m.H;break;
-    case 'joined':myId=m.id;state='play';snap=true;$('menu').style.display='none';$('hud').hidden=false;break;
+    case 'joined':myId=m.id;state='play';snap=true;document.body.classList.add('in-game');$('menu').style.display='none';$('hud').hidden=false;break;
     case 'dead':gameOver(m);break;
     case 'chat':chatLine(m.name,m.text,m.playerId===myId);break;
     case 'chatOnline':$('chatOnline').textContent=`● ${m.count} çevrimiçi`;break;
@@ -306,6 +323,8 @@ function join(){
 }
 function gameOver(m){
   state='menu';
+  document.body.classList.remove('in-game');
+  resetJoy();
   if(m.maxM>best){best=m.maxM;try{localStorage.setItem('mk_best',best)}catch(e){}}
   $('bestV').textContent=best;
   const mi=Math.floor(m.secs/60),ss=m.secs%60;
@@ -321,9 +340,59 @@ function renderLb(){
   if(state==='menu')setConn(`Bağlandı · ${online} kişi çevrimiçi`,true);
 }
 
-// ---------- girdi ----------
-addEventListener('pointermove',e=>{mouse.x=e.clientX;mouse.y=e.clientY});
-cvs.addEventListener('pointerdown',e=>{mouse.x=e.clientX;mouse.y=e.clientY});
+// ---------- girdi & joystick ----------
+const joyZone=$('joyZone'),joyStick=$('joyStick');
+const joy={active:false,pid:null,dx:0,dy:0,used:false};
+
+function updateJoy(e){
+  const rect=joyZone.getBoundingClientRect();
+  const cx=rect.left+rect.width/2,cy=rect.top+rect.height/2;
+  const maxR=rect.width/2-24;
+  let ox=e.clientX-cx,oy=e.clientY-cy;
+  const dist=Math.hypot(ox,oy);
+  if(dist>maxR){ox=ox/dist*maxR;oy=oy/dist*maxR}
+  joyStick.style.transform=`translate3d(${ox}px,${oy}px,0)`;
+  if(dist>6){
+    joy.dx=ox/maxR;
+    joy.dy=oy/maxR;
+  }else{
+    joy.dx=0;
+    joy.dy=0;
+  }
+}
+
+function resetJoy(){
+  joy.active=false;
+  joy.pid=null;
+  joy.dx=0;
+  joy.dy=0;
+  joyZone.classList.remove('active');
+  joyStick.style.transform='translate3d(0,0,0)';
+}
+
+joyZone.addEventListener('pointerdown',e=>{
+  e.preventDefault();
+  e.stopPropagation();
+  if(joy.active)return;
+  joy.active=true;
+  joy.used=true;
+  joy.pid=e.pointerId;
+  joyZone.classList.add('active');
+  joyZone.setPointerCapture(e.pointerId);
+  updateJoy(e);
+});
+
+joyZone.addEventListener('pointermove',e=>{
+  if(!joy.active||e.pointerId!==joy.pid)return;
+  e.preventDefault();
+  updateJoy(e);
+});
+
+joyZone.addEventListener('pointerup',e=>{if(e.pointerId===joy.pid)resetJoy()});
+joyZone.addEventListener('pointercancel',e=>{if(e.pointerId===joy.pid)resetJoy()});
+
+addEventListener('pointermove',e=>{if(e.pointerType==='mouse') {mouse.x=e.clientX;mouse.y=e.clientY}});
+cvs.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'){mouse.x=e.clientX;mouse.y=e.clientY}});
 addEventListener('keydown',e=>{
   if(state!=='play')return;
   if(e.code==='Space'){e.preventDefault();if(!e.repeat)sendJ({t:'sp'})}
@@ -331,10 +400,18 @@ addEventListener('keydown',e=>{
 });
 $('bSplit').addEventListener('pointerdown',e=>{e.stopPropagation();if(state==='play')sendJ({t:'sp'})});
 $('bEject').addEventListener('pointerdown',e=>{e.stopPropagation();if(state==='play')sendJ({t:'ej'})});
+
 let lx=0,ly=0;
 setInterval(()=>{
   if(state!=='play'||!connected)return;
-  const x=Math.round(cam.x+(mouse.x-vw/2)/cam.z),y=Math.round(cam.y+(mouse.y-vh/2)/cam.z);
+  let x,y;
+  if(joy.used){
+    x=Math.round(focus.x+joy.dx*400);
+    y=Math.round(focus.y+joy.dy*400);
+  }else{
+    x=Math.round(cam.x+(mouse.x-vw/2)/cam.z);
+    y=Math.round(cam.y+(mouse.y-vh/2)/cam.z);
+  }
   if(Math.abs(x-lx)<1&&Math.abs(y-ly)<1)return;
   lx=x;ly=y;sendJ({t:'in',x,y});
 },40);
