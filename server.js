@@ -241,6 +241,15 @@ function step(dt) {
 
 // ---------- Ağ ----------
 function send(cl, obj) { if (cl.ws.readyState === 1) cl.ws.send(JSON.stringify(obj)); }
+
+function broadcastChat(obj) {
+  const packet = JSON.stringify(obj);
+  for (const cl of clients) if (cl.ws.readyState === 1) cl.ws.send(packet);
+}
+function broadcastChatOnline() {
+  broadcastChat({ t: 'chatOnline', count: clients.size });
+}
+
 const zoomFor = (M, vw, vh, spectate) => (Math.sqrt(vw * vh) / 900) / (1 + Math.sqrt(M) * .012) * (spectate ? .8 : 1);
 
 let tickN = 0, lb = [], lbDirty = false;
@@ -282,10 +291,12 @@ function broadcast() {
 const wss = new WebSocketServer({ server, maxPayload: 12288 });
 wss.on('connection', ws => {
   if (clients.size >= MAX_CLIENTS) { ws.close(1013, 'full'); return; }
-  const cl = { ws, p: null, vw: 1280, vh: 720, known: new Set(), alive: true, lastSplit: 0, lastEject: 0, msgs: 0 };
+  const cl = { ws, p: null, vw: 1280, vh: 720, known: new Set(), alive: true, lastSplit: 0, lastEject: 0, lastChat: 0, msgs: 0 };
   clients.add(cl);
   ws.on('pong', () => { cl.alive = true; });
   send(cl, { t: 'hi', W, H });
+  send(cl, { t: 'chatOnline', count: clients.size });
+  broadcastChatOnline();
   ws.on('message', data => {
     if (++cl.msgs > 200) return;          // saniyede en fazla 200 mesaj
     let m; try { m = JSON.parse(data); } catch (e) { return; }
@@ -313,10 +324,21 @@ wss.on('connection', ws => {
       }
       case 'sp': { const t = Date.now(); if (cl.p && t - cl.lastSplit > 120) { cl.lastSplit = t; split(cl.p); } break; }
       case 'ej': { const t = Date.now(); if (cl.p && t - cl.lastEject > 45) { cl.lastEject = t; eject(cl.p); } break; }
+      case 'chat': {
+        const p = cl.p;
+        const t = Date.now();
+        if (!p || p.dead || t - cl.lastChat < 800) break;
+        const text = String(m.text || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 180);
+        if (!text) break;
+        cl.lastChat = t;
+        broadcastChat({ t: 'chat', name: p.name, text, playerId: p.id });
+        break;
+      }
     }
   });
   ws.on('close', () => {
     clients.delete(cl);
+    broadcastChatOnline();
     if (cl.p) { const i = players.indexOf(cl.p); if (i >= 0) players.splice(i, 1); cl.p = null; }
   });
   ws.on('error', () => {});
